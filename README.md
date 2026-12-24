@@ -1,169 +1,98 @@
-# BookHaven - Hotel Booking Application
+# BookHaven
 
-## Overview
-BookHaven is a hotel booking application built with Spring Boot for the backend. This application allows users to browse hotels, book rooms, and make payments using Stripe.
+BookHaven is a hotel booking application with a React web app, a Spring Boot API, PostgreSQL, and Stripe Checkout.
 
-## Features
+## What you can do
 
-### Backend Features
-- **Authentication:** JWT-based authentication with role-based access control.
-- **Hotel Management:** CRUD operations for hotels.
-- **Room Management:** CRUD operations for rooms.
-- **Booking Management:** Create, update, and cancel bookings.
-- **Payment Management:** Stripe integration for payment processing.
-- **Inventory Management:** Manage room availability and pricing.
-- **Pricing Strategies:** Dynamic pricing based on various strategies.
+| Role | Capabilities |
+| --- | --- |
+| Guest | Search by destination, travel dates and room count. View hotel photos and amenities, compare room options, save stays, book rooms, and manage your profile, travelers and booking history. |
+| Hotel Owner | Create hotels and manage the rooms, bookings and inventory for properties linked to your account. |
+| Hotel Manager | Use the same dashboard to manage hotels and inventory across the platform. |
 
-## Technologies
+The sign-in form lets you choose a role. A guest who signs in from checkout returns to the selected stay. The backend enforces access to hotel operations. Availability and pricing come from inventory for the requested dates, with adjustments for occupancy, weekends and supported Indian national holidays.
 
-### Backend
-- **Framework:** Spring Boot
-- **Database:** PostgreSQL
-- **Authentication:** JWT
-- **Payment Processing:** Stripe
-- **Documentation:** SpringDoc OpenAPI
+## Run locally
 
-## File Structure
+Use Java 25, PostgreSQL, Node.js 22 or later, and npm. Maven Wrapper is included. Create a local PostgreSQL database named `bookhaven` and put your own settings in a `.env` file in the repository root.
 
-```
-src/
-├── main/
-│   ├── java/app/aman/BookHaven/
-│   │   ├── advice/               # Exception handling and global responses
-│   │   ├── config/               # Configuration classes
-│   │   ├── controller/           # REST API controllers
-│   │   ├── dto/                  # Data Transfer Objects
-│   │   ├── entity/               # JPA entities
-│   │   │   └── enums/           # Enumerations
-│   │   ├── repository/           # JPA repositories
-│   │   ├── security/             # Security configuration
-│   │   ├── service/              # Service interfaces
-│   │   │   └── impl/            # Service implementations
-│   │   └── strategy/             # Pricing strategies
-│   └── resources/
-│       └── application.yaml     # Application configuration
-└── test/                        # Test classes
+```dotenv
+DB_URL=jdbc:postgresql://localhost:5432/bookhaven
+DB_USERNAME=postgres
+DB_PASSWORD=<your-local-database-password>
+JWT_SECRET_KEY=<your-jwt-signing-secret>
+FRONTEND_URL=http://localhost:5173
+STRIPE_SECRET_KEY=<your-stripe-test-secret-key>
+STRIPE_WEBHOOK_SECRET=<your-stripe-cli-signing-secret>
+DEMO_DATA_ENABLED=true
 ```
 
-## Getting Started
+Start the API and web app in separate terminals. Open [BookHaven locally](http://localhost:5173) once both are running.
 
-### Prerequisites
-- Java 25
-- Maven
-- PostgreSQL
+```powershell
+# Terminal 1, from the repository root
+.\mvnw.cmd spring-boot:run
+```
 
-### Installation
+```powershell
+# Terminal 2, from the repository root
+cd frontend
+npm ci
+npm run dev
+```
 
-#### Backend
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/yourusername/BookHaven.git
-   ```
-2. Navigate to the backend directory:
-   ```bash
-   cd BookHaven
-   ```
-3. Configure the database and environment variables in `src/main/resources/application.yaml`:
-   ```yaml
-   spring:
-     application:
-       name: BookHaven
+The Vite development server forwards `/api/v1` to port 8080. Set `BOOKHAVEN_API_PROXY_TARGET` before starting Vite if your API listens elsewhere. See the [frontend guide](frontend/README.md) for the routes and build commands.
 
-     datasource:
-       url: jdbc:postgresql://localhost:5432/RestRentals
-       username: postgres
-       password: yourpassword
+### Demo accounts
 
-     jpa:
-       hibernate:
-         ddl-auto: update
-       show-sql: false
-       properties:
-         hibernate:
-           format_sql: true
+Use a disposable local database for demo data. On startup, BookHaven can seed 10 owners, four guests, and 74 fictional hotels across all 28 Indian states and Delhi. The catalog photos illustrate the properties. Stay photos are from [Pexels](https://www.pexels.com/license/).
 
-   server:
-     servlet:
-       context-path: /api/v1
+| Sign in as | Email or username | Local demo password |
+| --- | --- | --- |
+| Guest | `ishita.verma@bookhaven.demo` | `guest211` |
+| Hotel Owner | `aarav.mehta@bookhaven.demo` | `owner211` |
+| Hotel Manager | `admin@211` | `admin211` |
 
-   jwt:
-     secretKey: yoursecretkey
+Set `DEMO_DATA_ENABLED=false` to skip catalog seeding. For a public environment, use a fresh database or remove previously seeded demo accounts, set unique `ADMIN_EMAIL` and `ADMIN_PASSWORD` values before first startup, and store credentials outside Git. Updating bootstrap settings does not rotate an existing account's password.
 
-   stripe:
-     secret:
-       key: yourstripekey
-     webhook:
-       secret: yourwebhooksecret
-   ```
-   Replace `yourpassword`, `yoursecretkey`, `yourstripekey`, and `yourwebhooksecret` with your actual values.
-4. Run the application:
-   ```bash
-   mvn spring-boot:run
-   ```
+### Stripe test checkout
 
+Install and authenticate the Stripe CLI, then forward webhooks to the local API.
 
+```powershell
+stripe listen --forward-to http://localhost:8080/api/v1/webhook/payment
+```
 
-## API Documentation
+Set `STRIPE_WEBHOOK_SECRET` to the signing secret printed by the listener and restart the backend if the secret changed. Sign in as a guest, select a room, add a traveler and continue to Stripe Checkout using Stripe test mode. Check booking history after returning to BookHaven. A signed Stripe webhook confirms payment.
 
-### Swagger UI
-- **URL:** `http://localhost:8080/api/v1/swagger-ui.html`
-- **Purpose:** Interactive API documentation.
+## Build, test and deploy
 
-### OpenAPI Specification
-- **URL:** `http://localhost:8080/api/v1/v3/api-docs`
-- **Purpose:** OpenAPI specification for the API.
+| Task | Command |
+| --- | --- |
+| Backend tests | `.\mvnw.cmd test` from the repository root |
+| Backend package | `.\mvnw.cmd package` from the repository root |
+| Frontend build | `npm run build` from `frontend/` |
+| Frontend lint | `npm run lint` from `frontend/` |
 
-## Deployment
+The backend suite covers application startup, inventory queries, hotel access rules, and weekday, weekend and holiday pricing. Start PostgreSQL and configure the local backend environment before running the suite.
 
-### Backend
-1. Build the application:
-   ```bash
-   mvn clean install
-   ```
-2. Deploy the JAR file to a server (e.g., AWS, Heroku).
-3. Configure the database and other environment variables.
+Serve `frontend/dist/` over HTTPS. Configure the host to send app routes to `index.html` and proxy `/api/v1` to the Spring Boot service without stripping the prefix. Set `FRONTEND_URL` to the public web origin and register the public HTTPS `/api/v1/webhook/payment` endpoint in Stripe. Use the signing secret for that endpoint. For a public presentation, use Stripe test mode and a separate demo database with unique manager credentials.
 
+## Repository layout
 
+| Path | Contents |
+| --- | --- |
+| `frontend/` | React routes, UI components, API client, styles and catalog images |
+| `src/main/java/app/aman/BookHaven/` | API controllers, security, services, persistence and pricing strategies |
+| `src/main/resources/application.yaml` | Backend configuration |
+| `src/test/` | Spring and unit tests |
 
-## Video Demonstration
+The local API exposes [Swagger UI](http://localhost:8080/api/v1/swagger-ui.html) and the [OpenAPI specification](http://localhost:8080/api/v1/v3/api-docs).
 
-### YouTube Video
-- **URL:** [![BookHaven Demo](https://img.youtube.com/vi/YOUR_VIDEO_ID/0.jpg)](https://www.youtube.com/watch?v=YOUR_VIDEO_ID)
-- **Purpose:** Demonstration of the BookHaven application.
+## Contributing and license
 
-Replace `YOUR_VIDEO_ID` with the actual YouTube video ID.
-
-## Contributing
-
-### Guidelines
-- Fork the repository.
-- Create a new branch for your feature or bug fix.
-- Commit your changes with descriptive commit messages.
-- Push your changes to your fork.
-- Submit a pull request.
-
-### Code of Conduct
-- Be respectful and inclusive.
-- Follow the project's coding standards.
-- Document your code and changes.
-
-## License
-
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+See [CONTRIBUTING.md](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md), and the [MIT License](LICENSE).
 
 ## Contact
 
-For questions or feedback, please contact:
-- **Email:** tester11aman@gmail.com
-- **GitHub:** [JardaniJovonovich6](https://github.com/JardaniJovonovich6)
-
-## Contact
-
-For questions or feedback, please contact:
-- **Email:** tester11aman@gmail.com
-- **GitHub:** [JardaniJovonovich6](https://github.com/JardaniJovonovich6)
-
-## Acknowledgments
-
-- Thanks to the Spring Boot and React communities for their excellent documentation and support.
-- Special thanks to the contributors and maintainers of the third-party libraries used in this project.
+Email `tester11aman@gmail.com` or see the [GitHub profile](https://github.com/JardaniJovonovich6).
