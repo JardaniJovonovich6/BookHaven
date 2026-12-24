@@ -29,7 +29,7 @@ public interface InventoryRepository extends JpaRepository<Inventory , Long> {
             SELECT DISTINCT i.hotel
             FROM Inventory i
             WHERE i.city = :city
-                AND i.date BETWEEN :startDate AND :endDate
+                AND i.date >= :startDate AND i.date < :endDate
                 AND i.closed = false
                 AND (i.totalCount - i.bookedCount - i.reservedCount) >= :roomsCount
            GROUP BY i.hotel, i.room
@@ -154,19 +154,14 @@ public interface InventoryRepository extends JpaRepository<Inventory , Long> {
 
 
     @Query("""
-       SELECT new app.aman.BookHaven.dto.RoomPriceDto(
-            i.room,
-            CASE
-                WHEN COUNT(i) = :dateCount THEN AVG(i.price)
-                ELSE NULL
-            END
-        )
+       SELECT new app.aman.BookHaven.dto.RoomPriceDto(i.room, AVG(i.price))
        FROM Inventory i
        WHERE i.hotel.id = :hotelId
-             AND i.date BETWEEN :startDate AND :endDate
-             AND (i.totalCount - i.bookedCount) >= :roomsCount
+             AND i.date >= :startDate AND i.date < :endDate
+             AND (i.totalCount - i.bookedCount - i.reservedCount) >= :roomsCount
              AND i.closed = false
        GROUP BY i.room
+       HAVING COUNT(i) = :dateCount
        """)
     List<RoomPriceDto> findRoomAveragePrice(
             @Param("hotelId") Long hotelId,

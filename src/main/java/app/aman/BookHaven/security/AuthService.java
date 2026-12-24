@@ -14,6 +14,10 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.event.EventListener;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.security.authentication.AuthenticationServiceException;
 
 import java.util.Set;
 
@@ -26,6 +30,12 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final JWTService jwtService;
 
+    @Value("${admin.email}")
+    private String managerEmail;
+
+    @Value("${admin.password}")
+    private String managerPassword;
+
     public UserDto signUp(SignUpRequestDto signUpRequestDto) {
 
         User user = userRepository.findByEmail(signUpRequestDto.getEmail()).orElse(null);
@@ -35,7 +45,11 @@ public class AuthService {
         }
 
         User newUser = modelMapper.map(signUpRequestDto, User.class);
-        newUser.setRoles(Set.of(Role.HOTEL_MANAGER));
+        Role requestedRole = signUpRequestDto.getRequestedRole() == null ? Role.GUEST : signUpRequestDto.getRequestedRole();
+        if (requestedRole == Role.HOTEL_MANAGER) {
+            throw new IllegalArgumentException("Hotel manager accounts are created by the system administrator");
+        }
+        newUser.setRoles(Set.of(requestedRole));
         newUser.setPassword(passwordEncoder.encode(signUpRequestDto.getPassword()));
         newUser = userRepository.save(newUser);
 
@@ -49,6 +63,10 @@ public class AuthService {
 
         User user = (User) authentication.getPrincipal();
 
+        if (loginDto.getRequestedRole() == null || !user.getRoles().contains(loginDto.getRequestedRole())) {
+            throw new AuthenticationServiceException("This account does not have the selected role");
+        }
+
         String[] arr = new String[2];
         arr[0] = jwtService.generateAccessToken(user);
         arr[1] = jwtService.generateRefreshToken(user);
@@ -61,5 +79,18 @@ public class AuthService {
 
         User user = userRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("User not found with id: "+id));
         return jwtService.generateAccessToken(user);
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void createManagerAccount() {
+        if (userRepository.findByEmail(managerEmail).isPresent()) {
+            return;
+        }
+        User manager = new User();
+        manager.setName("Platform Manager");
+        manager.setEmail(managerEmail);
+        manager.setPassword(passwordEncoder.encode(managerPassword));
+        manager.setRoles(Set.of(Role.HOTEL_MANAGER));
+        userRepository.save(manager);
     }
 }

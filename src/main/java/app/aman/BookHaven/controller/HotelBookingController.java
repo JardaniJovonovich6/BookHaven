@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/booking")
+@RequestMapping("/bookings")
 @RequiredArgsConstructor
 public class HotelBookingController {
 
@@ -30,6 +30,13 @@ public class HotelBookingController {
         return ResponseEntity.ok(bookingService.addGuests(bookingId, guestIdList));
     }
 
+    @PutMapping("/{bookingId}/guests")
+    @Operation(summary = "Replace the guest list for a booking", tags = {"Booking Flow"})
+    public ResponseEntity<BookingDto> updateGuests(@PathVariable Long bookingId,
+                                                    @RequestBody List<Long> guestIdList) {
+        return ResponseEntity.ok(bookingService.updateGuests(bookingId, guestIdList));
+    }
+
     @PostMapping("/{bookingId}/payments")
     @Operation(summary = "Initiate payments flow for the booking", tags = {"Booking Flow"})
     public ResponseEntity<BookingPaymentInitResponseDto> initiatePayment(@PathVariable Long bookingId) {
@@ -44,7 +51,7 @@ public class HotelBookingController {
         return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/{bookingId}/status")
+    @GetMapping("/{bookingId}")
     @Operation(summary = "Check the status of the booking", tags = {"Booking Flow"})
     public ResponseEntity<BookingStatusResponseDto> getBookingStatus(@PathVariable Long bookingId) {
         return ResponseEntity.ok(new BookingStatusResponseDto(bookingService.getBookingStatus(bookingId)));

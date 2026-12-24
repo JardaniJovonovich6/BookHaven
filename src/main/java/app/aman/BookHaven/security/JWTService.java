@@ -15,7 +15,7 @@ import java.util.Date;
 @Service
 public class JWTService {
 
-    @Value("${jwt.secretKey}")
+    @Value("${JWT_SECRET_KEY}")
     private String jwtSecretKey;
 
     private SecretKey getSecretKey() {
@@ -28,7 +28,7 @@ public class JWTService {
                 .claim("email", user.getEmail())
                 .claim("roles", user.getRoles().toString())
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + 1000*60*10))
+                .expiration(new Date(System.currentTimeMillis() + 1000*60*60*2))
                 .signWith(getSecretKey())
                 .compact();
     }

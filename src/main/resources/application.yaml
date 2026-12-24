@@ -3,9 +3,9 @@ spring:
     name: BookHaven
 
   datasource:
-    url:
-    username: postgres
-    password:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
 
   jpa:
     hibernate:
@@ -20,14 +20,21 @@ server :
     context-path : /api/v1
 
 jwt:
-  secretKey :
+  secretKey: ${JWT_SECRET_KEY}
+
+admin:
+  email: ${ADMIN_EMAIL:admin@211}
+  password: ${ADMIN_PASSWORD:admin211}
+
+demo-data:
+  enabled: ${DEMO_DATA_ENABLED:true}
 
 
 
 frontend:
-      url :
+      url: ${FRONTEND_URL:http://localhost:5173}
 
 
 stripe:
-  secret.key :
-  webhook.secret :
+  secret.key: ${STRIPE_SECRET_KEY}
+  webhook.secret: ${STRIPE_WEBHOOK_SECRET}

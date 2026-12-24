@@ -10,6 +10,7 @@ import app.aman.BookHaven.repository.HotelRepository;
 import app.aman.BookHaven.repository.InventoryRepository;
 import app.aman.BookHaven.service.HotelService;
 import app.aman.BookHaven.service.InventoryService;
+import app.aman.BookHaven.service.HotelAccessService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
@@ -35,13 +36,14 @@ public class HotelServiceImpl implements HotelService {
     private final HotelRepository hotelRepository;
     private final InventoryService inventoryService;
     private final InventoryRepository inventoryRepository;
+    private final HotelAccessService hotelAccessService;
 
 
     @Override
     public HotelDto createNewHotel(HotelDto hotelDto) {
         log.info("Creating new hotel for hotel name : {}", hotelDto.getName());
         Hotel hotel = modelMapper.map(hotelDto , Hotel.class);
-        hotel.setActive(false);
+        hotel.setActive(true);
         User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         hotel.setOwner(user);
         hotel = hotelRepository.save(hotel);
@@ -57,11 +59,7 @@ public class HotelServiceImpl implements HotelService {
                 .findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel with ID not found : " + id));
 
-        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-
-        if(!user.equals(hotel.getOwner())) {
-            throw new UnAuthorisedException("This user does not own this hotel with id: "+id);
-        }
+        hotelAccessService.requireManagementAccess(hotel);
 
 
         return modelMapper.map(hotel , HotelDto.class);
@@ -75,10 +73,7 @@ public class HotelServiceImpl implements HotelService {
                 .findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: "+id));
 
-        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        if(!user.equals(hotel.getOwner())) {
-            throw new UnAuthorisedException("This user does not own this hotel with id: "+id);
-        }
+        hotelAccessService.requireManagementAccess(hotel);
 
         modelMapper.map(hotelDto, hotel);
         hotel.setId(id);
@@ -93,10 +88,7 @@ public class HotelServiceImpl implements HotelService {
                 .findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: "+id));
 
-        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        if(!user.equals(hotel.getOwner())) {
-            throw new UnAuthorisedException("This user does not own this hotel with id: "+id);
-        }
+        hotelAccessService.requireManagementAccess(hotel);
 
         //first delete rooms , then hotel
         for(Room room: hotel.getRooms()) {
@@ -113,10 +105,7 @@ public class HotelServiceImpl implements HotelService {
         Hotel hotel = hotelRepository
                 .findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: "+hotelId));
-        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        if(!user.equals(hotel.getOwner())) {
-            throw new UnAuthorisedException("This user does not own this hotel with id: "+ hotelId);
-        }
+        hotelAccessService.requireManagementAccess(hotel);
 
         hotel.setActive(true);
 
@@ -133,7 +122,7 @@ public class HotelServiceImpl implements HotelService {
                 .findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: "+hotelId));
 
-        long daysCount = ChronoUnit.DAYS.between(hotelInfoRequestDto.getStartDate(), hotelInfoRequestDto.getEndDate())+1;
+        long daysCount = ChronoUnit.DAYS.between(hotelInfoRequestDto.getStartDate(), hotelInfoRequestDto.getEndDate());
 
         List<RoomPriceDto> roomPriceDtoList = inventoryRepository.findRoomAveragePrice(hotelId,
                 hotelInfoRequestDto.getStartDate(), hotelInfoRequestDto.getEndDate(),
@@ -154,8 +143,9 @@ public class HotelServiceImpl implements HotelService {
     @Override
     public List<HotelDto> getAllHotels() {
         User user = getCurrentUser();
-        log.info("Getting all hotels for the admin user with ID: {}", user.getId());
-        List<Hotel> hotels = hotelRepository.findByOwner(user);
+        log.info("Getting hotels visible to user with ID: {}", user.getId());
+        List<Hotel> hotels = user.getRoles().contains(app.aman.BookHaven.entity.enums.Role.HOTEL_MANAGER)
+                ? hotelRepository.findAll() : hotelRepository.findByOwner(user);
 
         return hotels
                 .stream()

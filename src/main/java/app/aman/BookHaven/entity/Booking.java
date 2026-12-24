@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Set;
+import java.util.HashSet;
 
 @Entity
 @Getter
@@ -62,7 +63,8 @@ public class Booking {
             joinColumns = @JoinColumn(name = "booking_id"),
             inverseJoinColumns = @JoinColumn(name = "guest_id")
     )
-    private Set<Guest> guests;
+    @Builder.Default
+    private Set<Guest> guests = new HashSet<>();
 
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal amount; // basePrice * surgeFactor

@@ -10,6 +10,7 @@ import app.aman.BookHaven.exception.UnAuthorisedException;
 import app.aman.BookHaven.repository.*;
 import app.aman.BookHaven.service.BookingService;
 import app.aman.BookHaven.service.CheckoutService;
+import app.aman.BookHaven.service.HotelAccessService;
 import app.aman.BookHaven.strategy.PricingService;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
@@ -53,6 +54,7 @@ public class BookingServiceImpl implements BookingService {
 
     private final CheckoutService checkoutService;
     private final PricingService pricingService;
+    private final HotelAccessService hotelAccessService;
 
     @Value("${frontend.url}")
     private String frontendUrl;
@@ -63,11 +65,8 @@ public class BookingServiceImpl implements BookingService {
     public List<BookingDto> getAllBookingsByHotelId(Long hotelId) {
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException("Hotel not " +
                 "found with ID: "+hotelId));
-        User user = getCurrentUser();
-
         log.info("Getting all booking for the hotel with ID: {}", hotelId);
-
-        if(!user.equals(hotel.getOwner())) throw new AccessDeniedException("You are not the owner of hotel with id: "+hotelId);
+        hotelAccessService.requireManagementAccess(hotel);
 
         List<Booking> bookings = bookingRepository.findByHotel(hotel);
 
@@ -81,11 +80,8 @@ public class BookingServiceImpl implements BookingService {
 
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(() -> new ResourceNotFoundException("Hotel not " +
                 "found with ID: "+hotelId));
-        User user = getCurrentUser();
-
         log.info("Generating report for hotel with ID: {}", hotelId);
-
-        if(!user.equals(hotel.getOwner())) throw new AccessDeniedException("You are not the owner of hotel with id: "+hotelId);
+        hotelAccessService.requireManagementAccess(hotel);
 
         LocalDateTime startDateTime = startDate.atStartOfDay();
         LocalDateTime endDateTime = endDate.atTime(LocalTime.MAX);
@@ -133,6 +129,16 @@ public class BookingServiceImpl implements BookingService {
 //getting the room
         Room room = roomRepository.findById(bookingRequest.getRoomId()).orElseThrow(() ->
                 new ResourceNotFoundException("Room not found with id: "+bookingRequest.getRoomId()));
+        if (!room.getHotel().getId().equals(hotel.getId())) {
+            throw new IllegalArgumentException("The selected room does not belong to the selected hotel");
+        }
+        if (bookingRequest.getCheckInDate() == null || bookingRequest.getCheckOutDate() == null
+                || !bookingRequest.getCheckOutDate().isAfter(bookingRequest.getCheckInDate())) {
+            throw new IllegalArgumentException("Check-out must be after check-in");
+        }
+        if (bookingRequest.getRoomsCount() == null || bookingRequest.getRoomsCount() < 1) {
+            throw new IllegalArgumentException("At least one room is required");
+        }
 //getting the rooms form inventory
         List<Inventory> inventoryList = inventoryRepository.findAndLockAvailableInventory(room.getId(),
                 bookingRequest.getCheckInDate(), bookingRequest.getCheckOutDate(), bookingRequest.getRoomsCount());
@@ -163,8 +169,6 @@ public class BookingServiceImpl implements BookingService {
 
 
         // creating a booking (Initiating the booking)
-        inventoryRepository.initBooking(room.getId(), bookingRequest.getCheckInDate(),
-                bookingRequest.getCheckOutDate(), bookingRequest.getRoomsCount());
 
         BigDecimal priceForOneRoom = pricingService.calculateTotalPrice(inventoryList);
         BigDecimal totalPrice = priceForOneRoom.multiply(BigDecimal.valueOf(bookingRequest.getRoomsCount()));
@@ -189,6 +193,12 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public @Nullable BookingDto addGuests(Long bookingId, List<Long> guestIdList) {
+        return updateGuests(bookingId, guestIdList);
+    }
+
+    @Override
+    @Transactional
+    public BookingDto updateGuests(Long bookingId, List<Long> guestIdList) {
         log.info("Adding guests for booking with id: {}", bookingId);
 
         Booking booking = bookingRepository.findById(bookingId).orElseThrow(() ->
@@ -206,17 +216,21 @@ public class BookingServiceImpl implements BookingService {
             throw new IllegalStateException("Booking has already expired");
         }
 
-        if(booking.getBookingStatus() != BookingStatus.RESERVED) {
-            throw new IllegalStateException("Booking is not under reserved state, cannot add guests");
+        if (booking.getBookingStatus() != BookingStatus.RESERVED && booking.getBookingStatus() != BookingStatus.GUESTS_ADDED) {
+            throw new IllegalStateException("Booking guest details can no longer be changed");
         }
 
+        booking.getGuests().clear();
         for (Long guestId: guestIdList) {
             Guest guest = guestRepository.findById(guestId)
                     .orElseThrow(() -> new ResourceNotFoundException("Guest not found with id: "+guestId));
+            if (!user.equals(guest.getUser())) {
+                throw new UnAuthorisedException("Guest does not belong to this user");
+            }
             booking.getGuests().add(guest);
         }
 
-        booking.setBookingStatus(BookingStatus.GUESTS_ADDED);
+        booking.setBookingStatus(booking.getGuests().isEmpty() ? BookingStatus.RESERVED : BookingStatus.GUESTS_ADDED);
         booking = bookingRepository.save(booking);
         return modelMapper.map(booking, BookingDto.class);
 

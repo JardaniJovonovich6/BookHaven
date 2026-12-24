@@ -10,6 +10,7 @@ import app.aman.BookHaven.repository.HotelRepository;
 import app.aman.BookHaven.repository.RoomRepository;
 import app.aman.BookHaven.service.InventoryService;
 import app.aman.BookHaven.service.RoomService;
+import app.aman.BookHaven.service.HotelAccessService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
@@ -31,6 +32,7 @@ public class RoomServiceImpl implements RoomService {
     private final RoomRepository roomRepository;
     private final HotelRepository hotelRepository;
     private final InventoryService inventoryService;
+    private final HotelAccessService hotelAccessService;
 
     @Override
     public RoomDto createNewRoom(Long hotelId, RoomDto roomDto) {
@@ -38,10 +40,7 @@ public class RoomServiceImpl implements RoomService {
         Hotel hotel = hotelRepository
                 .findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: "+hotelId));
-        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        if(!user.equals(hotel.getOwner())) {
-            throw new UnAuthorisedException("This user does not own this hotel with id: "+hotelId);
-        }
+        hotelAccessService.requireManagementAccess(hotel);
         Room room = modelMapper.map(roomDto, Room.class);
         room.setHotel(hotel);
         room = roomRepository.save(room);
@@ -60,10 +59,7 @@ public class RoomServiceImpl implements RoomService {
                 .findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: "+hotelId));
 
-        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        if(!user.equals(hotel.getOwner())) {
-            throw new UnAuthorisedException("This user does not own this hotel with id: "+hotelId);
-        }
+        hotelAccessService.requireManagementAccess(hotel);
 
         return hotel.getRooms()
                 .stream()
@@ -72,11 +68,15 @@ public class RoomServiceImpl implements RoomService {
     }
 
     @Override
-    public RoomDto getRoomById(Long roomId) {
+    public RoomDto getRoomById(Long hotelId, Long roomId) {
         log.info("Getting the room with ID: {}", roomId);
         Room room = roomRepository
                 .findById(roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found with ID: "+roomId));
+        if (!room.getHotel().getId().equals(hotelId)) {
+            throw new ResourceNotFoundException("Room does not belong to hotel with ID: " + hotelId);
+        }
+        hotelAccessService.requireManagementAccess(room.getHotel());
         return modelMapper.map(room, RoomDto.class);
     }
 
@@ -88,10 +88,7 @@ public class RoomServiceImpl implements RoomService {
                 .findById(roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found with ID: "+roomId));
 
-        User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        if(!user.equals(room.getHotel().getOwner())) {
-            throw new UnAuthorisedException("This user does not own this hotel with id: "+ room.getHotel().getId());
-        }
+        hotelAccessService.requireManagementAccess(room.getHotel());
         inventoryService.deleteFutureInventories(room);
         roomRepository.deleteById(roomId);
 
@@ -106,13 +103,13 @@ public class RoomServiceImpl implements RoomService {
                 .findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel not found with ID: "+hotelId));
 
-        User user = getCurrentUser();
-        if(!user.equals(hotel.getOwner())) {
-            throw new UnAuthorisedException("This user does not own this hotel with id: "+hotelId);
-        }
+        hotelAccessService.requireManagementAccess(hotel);
 
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found with ID: "+roomId));
+        if (!room.getHotel().getId().equals(hotelId)) {
+            throw new ResourceNotFoundException("Room does not belong to hotel with ID: " + hotelId);
+        }
 
         modelMapper.map(roomDto, room);
         room.setId(roomId);

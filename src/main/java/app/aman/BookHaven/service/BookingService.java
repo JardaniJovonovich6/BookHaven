@@ -14,6 +14,8 @@ public interface BookingService {
 
     BookingDto addGuests(Long bookingId, List<Long> guestIdList);
 
+    BookingDto updateGuests(Long bookingId, List<Long> guestIdList);
+
     String initiatePayments(Long bookingId);
 
     void capturePayment(Event event);

@@ -11,16 +11,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.context.TestPropertySource;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @SpringBootTest
 @Transactional
+@TestPropertySource(locations = "file:./.env", properties = "demo-data.enabled=false")
 public class InventoryRepositoryTest {
 
     @Autowired
@@ -66,7 +68,7 @@ public class InventoryRepositoryTest {
         // Create inventory entries
         LocalDate startDate = LocalDate.now();
         LocalDate endDate = startDate.plusDays(2);
-        Long dateCount = 3L;
+        Long dateCount = 2L;
         Long roomsCount = 1L;
 
         for (int i = 0; i < 3; i++) {
@@ -93,7 +95,7 @@ public class InventoryRepositoryTest {
                 dateCount
         );
 
-        assertNotNull(roomPriceDtos);
-        System.out.println("Room Price DTOs: " + roomPriceDtos);
+        assertEquals(1, roomPriceDtos.size());
+        assertEquals(105.0, roomPriceDtos.getFirst().getPrice().doubleValue());
     }
 }

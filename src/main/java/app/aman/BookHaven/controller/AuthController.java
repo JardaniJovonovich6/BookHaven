@@ -33,7 +33,6 @@ public class AuthController{
     public ResponseEntity<UserDto> signup(@RequestBody SignUpRequestDto signUpRequestDto) {
         return new ResponseEntity<>(authService.signUp(signUpRequestDto), HttpStatus.CREATED);
     }
-
     @PostMapping("/login")
     @Operation(summary = "Login request", tags = {"Auth"})
     public ResponseEntity<LoginResponseDto> login(@RequestBody LoginDto loginDto, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) {
@@ -41,7 +40,8 @@ public class AuthController{
 
         Cookie cookie = new Cookie("refreshToken", tokens[1]);
         cookie.setHttpOnly(true);
-
+        cookie.setPath("/api/v1/auth");
+        cookie.setMaxAge(60 * 60 * 24 * 180);
         httpServletResponse.addCookie(cookie);
         return ResponseEntity.ok(new LoginResponseDto(tokens[0]));
     }
@@ -49,7 +49,8 @@ public class AuthController{
     @PostMapping("/refresh")
     @Operation(summary = "Refresh the JWT with a refresh token", tags = {"Auth"})
     public ResponseEntity<LoginResponseDto> refresh(HttpServletRequest request) {
-        String refreshToken = Arrays.stream(request.getCookies()).
+        Cookie[] cookies = request.getCookies();
+        String refreshToken = Arrays.stream(cookies == null ? new Cookie[0] : cookies).
                 filter(cookie -> "refreshToken".equals(cookie.getName()))
                 .findFirst()
                 .map(Cookie::getValue)
@@ -57,5 +58,16 @@ public class AuthController{
 
         String accessToken = authService.refreshToken(refreshToken);
         return ResponseEntity.ok(new LoginResponseDto(accessToken));
+    }
+
+    @PostMapping("/logout")
+    @Operation(summary = "Clear the refresh token", tags = {"Auth"})
+    public ResponseEntity<Void> logout(HttpServletResponse response) {
+        Cookie cookie = new Cookie("refreshToken", "");
+        cookie.setHttpOnly(true);
+        cookie.setPath("/api/v1/auth");
+        cookie.setMaxAge(0);
+        response.addCookie(cookie);
+        return ResponseEntity.noContent().build();
     }
 }

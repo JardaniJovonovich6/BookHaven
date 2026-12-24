@@ -16,7 +16,7 @@ import java.util.List;
 @RestController
 @Slf4j
 @RequiredArgsConstructor
-@RequestMapping("/admin/hotel/{hotelId}/rooms")
+@RequestMapping("/admin/hotels/{hotelId}/rooms")
 public class RoomAdminController {
 
     private final RoomService roomService;
@@ -38,7 +38,7 @@ public class RoomAdminController {
     @GetMapping("/{roomId}")
     @Operation(summary = "Get a room by id", tags = {"Admin Inventory"})
     public ResponseEntity<RoomDto> getRoomById(@PathVariable Long hotelId, @PathVariable Long roomId) {
-        return ResponseEntity.ok(roomService.getRoomById(roomId));
+        return ResponseEntity.ok(roomService.getRoomById(hotelId, roomId));
     }
 
     @DeleteMapping("/{roomId}")

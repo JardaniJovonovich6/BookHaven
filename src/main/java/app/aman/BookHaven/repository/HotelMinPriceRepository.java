@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -19,9 +20,20 @@ public interface HotelMinPriceRepository extends JpaRepository<HotelMinPrice , L
             SELECT new app.aman.BookHaven.dto.HotelPriceDto(i.hotel, AVG(i.price))
             FROM HotelMinPrice i
             WHERE i.hotel.city = :city
-                AND i.date BETWEEN :startDate AND :endDate
+                AND i.date >= :startDate AND i.date < :endDate
                 AND i.hotel.active = true
+                AND EXISTS (
+                    SELECT inventory.room.id
+                    FROM Inventory inventory
+                    WHERE inventory.hotel = i.hotel
+                        AND inventory.date >= :startDate AND inventory.date < :endDate
+                        AND inventory.closed = false
+                        AND (inventory.totalCount - inventory.bookedCount - inventory.reservedCount) >= :roomsCount
+                    GROUP BY inventory.room.id
+                    HAVING COUNT(inventory.id) = :dateCount
+                )
            GROUP BY i.hotel
+           HAVING COUNT(i.id) = :dateCount
            """)
     Page<HotelPriceDto> findHotelsWithAvailableInventory(
             @Param("city") String city,
@@ -33,4 +45,6 @@ public interface HotelMinPriceRepository extends JpaRepository<HotelMinPrice , L
     );
 
     Optional<HotelMinPrice> findByHotelAndDate(Hotel hotel, LocalDate date);
+
+    List<HotelMinPrice> findByHotelAndDateBetween(Hotel hotel, LocalDate startDate, LocalDate endDate);
 }

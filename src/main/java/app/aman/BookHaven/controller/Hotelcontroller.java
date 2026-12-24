@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.List;
 
-@RequestMapping("/admin/hotel")
+@RequestMapping("/admin/hotels")
 @RestController
 @Slf4j
 @RequiredArgsConstructor
